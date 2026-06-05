@@ -3,6 +3,7 @@ import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import earthDayMap from "@/assets/earth-daymap.jpg";
+import { usePrefersReducedMotion } from "@/hooks/use-reduced-motion";
 
 function configureEarthTexture(tex: THREE.Texture, maxAnisotropy = 16) {
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -118,11 +119,17 @@ function subsolarPointAt(date: Date) {
     0.000289 * Math.sin(3 * meanAnomaly);
   const trueLongitude = meanLongitude + center;
   const omega = 125.04 - 1934.136 * t;
-  const apparentLongitude = (trueLongitude - 0.00569 - 0.00478 * Math.sin(omega * (Math.PI / 180))) * (Math.PI / 180);
-  const obliquity = (23.439291 - 0.0130042 * t + 0.00256 * Math.cos(omega * (Math.PI / 180))) * (Math.PI / 180);
-  const rightAscension = Math.atan2(Math.cos(obliquity) * Math.sin(apparentLongitude), Math.cos(apparentLongitude)) * (180 / Math.PI);
+  const apparentLongitude =
+    (trueLongitude - 0.00569 - 0.00478 * Math.sin(omega * (Math.PI / 180))) * (Math.PI / 180);
+  const obliquity =
+    (23.439291 - 0.0130042 * t + 0.00256 * Math.cos(omega * (Math.PI / 180))) * (Math.PI / 180);
+  const rightAscension =
+    Math.atan2(Math.cos(obliquity) * Math.sin(apparentLongitude), Math.cos(apparentLongitude)) *
+    (180 / Math.PI);
   const lat = Math.asin(Math.sin(obliquity) * Math.sin(apparentLongitude)) * (180 / Math.PI);
-  const gmst = normalizeDegrees(280.46061837 + 360.98564736629 * (jd - 2451545.0) + t * t * (0.000387933 - t / 38710000));
+  const gmst = normalizeDegrees(
+    280.46061837 + 360.98564736629 * (jd - 2451545.0) + t * t * (0.000387933 - t / 38710000),
+  );
   const lon = normalizeDegrees(rightAscension - gmst);
   return { lat, lon };
 }
@@ -133,7 +140,17 @@ function showcaseRotationY(date: Date) {
   return -(focusLon + 90) * (Math.PI / 180);
 }
 
-function Earth({ marker, autoRotate, segments }: { marker: { lat: number; lon: number } | null; autoRotate: boolean; segments: number }) {
+function Earth({
+  marker,
+  autoRotate,
+  segments,
+  reducedMotion,
+}: {
+  marker: { lat: number; lon: number } | null;
+  autoRotate: boolean;
+  segments: number;
+  reducedMotion: boolean;
+}) {
   const groupRef = useRef<THREE.Group>(null);
   const shaderMatRef = useRef<THREE.ShaderMaterial>(null);
   const lastSunUpdateRef = useRef(0);
@@ -144,7 +161,10 @@ function Earth({ marker, autoRotate, segments }: { marker: { lat: number; lon: n
     () => configureEarthTexture(loadedTexture, gl.capabilities.getMaxAnisotropy()),
     [gl, loadedTexture],
   );
-  const initialRotationY = useMemo(() => (autoRotate ? showcaseRotationY(new Date()) : 0), [autoRotate]);
+  const initialRotationY = useMemo(
+    () => (autoRotate ? showcaseRotationY(new Date()) : 0),
+    [autoRotate],
+  );
   const earthUniforms = useMemo(() => {
     const { lat, lon } = subsolarPointAt(new Date());
     return {
@@ -212,13 +232,13 @@ function Earth({ marker, autoRotate, segments }: { marker: { lat: number; lon: n
             toneMapped={false}
           />
         </mesh>
-        {marker && <Marker lat={marker.lat} lon={marker.lon} />}
+        {marker && <Marker lat={marker.lat} lon={marker.lon} reducedMotion={reducedMotion} />}
       </group>
     </group>
   );
 }
 
-function Marker({ lat, lon }: { lat: number; lon: number }) {
+function Marker({ lat, lon, reducedMotion }: { lat: number; lon: number; reducedMotion: boolean }) {
   const pulseRef = useRef<THREE.Mesh>(null);
   const ring2Ref = useRef<THREE.Mesh>(null);
   const pos = useMemo(() => latLonToVec3(lat, lon, 1.001), [lat, lon]);
@@ -229,6 +249,7 @@ function Marker({ lat, lon }: { lat: number; lon: number }) {
   }, [pos]);
 
   useFrame((state) => {
+    if (reducedMotion) return;
     const tt = state.clock.elapsedTime;
     if (pulseRef.current) {
       const t = (tt % 2.2) / 2.2;
@@ -252,16 +273,36 @@ function Marker({ lat, lon }: { lat: number; lon: number }) {
       {/* Soft halo */}
       <mesh>
         <sphereGeometry args={[0.022, 20, 20]} />
-        <meshBasicMaterial color="#7df9ff" transparent opacity={0.35} toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial
+          color="#7df9ff"
+          transparent
+          opacity={0.35}
+          toneMapped={false}
+          depthWrite={false}
+        />
       </mesh>
       {/* Flat ring sitting on the surface, oriented tangent to it */}
-      <mesh ref={pulseRef} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh ref={pulseRef} rotation={[Math.PI / 2, 0, 0]} visible={!reducedMotion}>
         <ringGeometry args={[0.018, 0.024, 48]} />
-        <meshBasicMaterial color="#7df9ff" transparent opacity={0.55} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial
+          color="#7df9ff"
+          transparent
+          opacity={0.55}
+          toneMapped={false}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
       </mesh>
-      <mesh ref={ring2Ref} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh ref={ring2Ref} rotation={[Math.PI / 2, 0, 0]} visible={!reducedMotion}>
         <ringGeometry args={[0.018, 0.024, 48]} />
-        <meshBasicMaterial color="#7df9ff" transparent opacity={0.45} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial
+          color="#7df9ff"
+          transparent
+          opacity={0.45}
+          toneMapped={false}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
       </mesh>
     </group>
   );
@@ -321,6 +362,7 @@ export default function Globe({
   className?: string;
 }) {
   const quality = useMemo<QualityTier>(() => detectQuality(), []);
+  const reducedMotion = usePrefersReducedMotion();
   const dprCap = quality === "low" ? 1.25 : quality === "medium" ? 1.5 : 2;
   const starCount = quality === "low" ? 150 : quality === "medium" ? 400 : 700;
   const segments = quality === "low" ? 48 : quality === "medium" ? 64 : 96;
@@ -331,7 +373,13 @@ export default function Globe({
         camera={{ position: [0, 0, 3], fov: 45 }}
         dpr={[1, dprCap]}
         gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: "transparent" }}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          background: "transparent",
+        }}
       >
         <ambientLight intensity={0.08} />
         <directionalLight position={[-5, 2, 4]} intensity={3.8} />
@@ -339,19 +387,25 @@ export default function Globe({
           <MemoStars count={starCount} />
         </Suspense>
         <Suspense fallback={null}>
-          <Earth marker={location} autoRotate={!location} segments={segments} />
+          <Earth
+            marker={location}
+            autoRotate={!location && !reducedMotion}
+            segments={segments}
+            reducedMotion={reducedMotion}
+          />
         </Suspense>
         <CameraRig target={location} />
         <ResponsiveCamera />
         {interactive && (
           <OrbitControls
             enablePan={false}
-            enableZoom={false}
+            enableZoom
+            zoomSpeed={0.6}
             enableDamping
             dampingFactor={0.08}
             rotateSpeed={0.7}
-            minDistance={1.6}
-            maxDistance={8}
+            minDistance={1.4}
+            maxDistance={4}
           />
         )}
       </Canvas>

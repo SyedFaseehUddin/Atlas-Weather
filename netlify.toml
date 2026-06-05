@@ -21,10 +21,16 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
-
-# Geolocation for "My location" on the explore page
-[[headers]]
-  for = "/explore*"
-  [headers.values]
+    # geolocation=(self) powers "My location" on both the landing and explore pages
     Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
+
+# Always revalidate the service worker and manifest so PWA updates ship promptly
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

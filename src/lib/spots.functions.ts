@@ -48,7 +48,9 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
@@ -73,7 +75,7 @@ function buildQuery(category: string, radius: number, lat: number, lon: number) 
 
 async function fetchOverpass(endpoint: string, query: string) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18_000);
+  const timeout = setTimeout(() => controller.abort(), 12_000);
 
   try {
     const res = await fetch(endpoint, {
@@ -101,39 +103,60 @@ async function fetchOverpass(endpoint: string, query: string) {
   }
 }
 
+// Race every mirror in parallel — the first that returns a usable payload wins.
+async function raceEndpoints(query: string) {
+  return Promise.any(
+    ENDPOINTS.map(async (ep) => {
+      const r = await fetchOverpass(ep, query);
+      if (!r || !Array.isArray(r.elements)) throw new Error("no usable response");
+      return r;
+    }),
+  ).catch(() => null);
+}
+
 export const getNearbySpots = createServerFn({ method: "GET" })
   .inputValidator((d) => input.parse(d))
   .handler(async ({ data }) => {
-    setResponseHeader("cache-control", "public, max-age=600, s-maxage=600");
     const query = buildQuery(data.category, data.radius, data.lat, data.lon);
 
-    // Race all endpoints in parallel — first successful response wins
-    const json = await Promise.any(
-      ENDPOINTS.map(async (ep) => {
-        const r = await fetchOverpass(ep, query);
-        if (!r) throw new Error("no response");
-        return r;
-      })
-    ).catch(() => null);
+    // Overpass mirrors are frequently cold or rate-limited on the first hit, so
+    // try two rounds before giving up. Throwing on total failure lets the client
+    // (react-query) retry with backoff instead of rendering a misleading
+    // "nothing found" state.
+    let json = await raceEndpoints(query);
+    if (!json) {
+      await new Promise((r) => setTimeout(r, 500));
+      json = await raceEndpoints(query);
+    }
+    if (!json) throw new Error("Nearby search is busy right now.");
 
-    if (!json) return { spots: [] as Spot[], error: "Nearby search unavailable" };
+    setResponseHeader("cache-control", "public, max-age=600, s-maxage=600");
 
     const spots = (json.elements ?? [])
       .flatMap<Spot>((e) => {
         const lat = e.lat ?? e.center?.lat;
         const lon = e.lon ?? e.center?.lon;
-        const name = e.tags?.name ?? e.tags?.["name:en"] ?? e.tags?.["name:ja"] ?? e.tags?.["int_name"];
+        const name =
+          e.tags?.name ?? e.tags?.["name:en"] ?? e.tags?.["name:ja"] ?? e.tags?.["int_name"];
         if (!name || lat === undefined || lon === undefined) return [];
-        return [{
-          id: e.id,
-          name,
-          lat,
-          lon,
-          category: data.category,
-          subtype: e.tags?.tourism || e.tags?.amenity || e.tags?.shop || e.tags?.leisure || e.tags?.natural || e.tags?.historic,
-          distance: haversine(data.lat, data.lon, lat, lon),
-          tags: e.tags ?? {},
-        }];
+        return [
+          {
+            id: e.id,
+            name,
+            lat,
+            lon,
+            category: data.category,
+            subtype:
+              e.tags?.tourism ||
+              e.tags?.amenity ||
+              e.tags?.shop ||
+              e.tags?.leisure ||
+              e.tags?.natural ||
+              e.tags?.historic,
+            distance: haversine(data.lat, data.lon, lat, lon),
+            tags: e.tags ?? {},
+          },
+        ];
       })
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 30);

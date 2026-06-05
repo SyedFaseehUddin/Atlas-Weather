@@ -43,10 +43,23 @@ export const aqiBand = (v: number | null | undefined) => {
 
 export const compass = (deg: number) => {
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return dirs[Math.round(((deg % 360) / 45)) % 8];
+  return dirs[Math.round((deg % 360) / 45) % 8];
 };
 
-export const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
+export const fmtDist = (m: number) =>
+  m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+
+// ---------- Unit conversions ----------
+// Open-Meteo returns metric (°C, km/h, mm, hPa, metres). We always fetch metric
+// and convert on the client so toggling units is instant and never refetches.
+export type UnitSystem = "metric" | "imperial";
+
+export const toFahrenheit = (c: number) => c * 1.8 + 32;
+export const toMph = (kmh: number) => kmh * 0.621371;
+export const toInches = (mm: number) => mm / 25.4;
+export const toFeet = (m: number) => m * 3.28084;
+export const toInHg = (hPa: number) => hPa * 0.02953;
+export const toMiles = (m: number) => m / 1609.344;
 
 export const dayName = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { weekday: "short" });
@@ -87,15 +100,34 @@ export function moonPhase(date: Date = new Date()): MoonPhase {
 
   let phase = "New moon";
   let icon = "🌑";
-  if (age < 1.84566) { phase = "New moon"; icon = "🌑"; }
-  else if (age < 5.53699) { phase = "Waxing crescent"; icon = "🌒"; }
-  else if (age < 9.22831) { phase = "First quarter"; icon = "🌓"; }
-  else if (age < 12.91963) { phase = "Waxing gibbous"; icon = "🌔"; }
-  else if (age < 16.61096) { phase = "Full moon"; icon = "🌕"; }
-  else if (age < 20.30228) { phase = "Waning gibbous"; icon = "🌖"; }
-  else if (age < 23.99361) { phase = "Last quarter"; icon = "🌗"; }
-  else if (age < 27.68493) { phase = "Waning crescent"; icon = "🌘"; }
-  else { phase = "New moon"; icon = "🌑"; }
+  if (age < 1.84566) {
+    phase = "New moon";
+    icon = "🌑";
+  } else if (age < 5.53699) {
+    phase = "Waxing crescent";
+    icon = "🌒";
+  } else if (age < 9.22831) {
+    phase = "First quarter";
+    icon = "🌓";
+  } else if (age < 12.91963) {
+    phase = "Waxing gibbous";
+    icon = "🌔";
+  } else if (age < 16.61096) {
+    phase = "Full moon";
+    icon = "🌕";
+  } else if (age < 20.30228) {
+    phase = "Waning gibbous";
+    icon = "🌖";
+  } else if (age < 23.99361) {
+    phase = "Last quarter";
+    icon = "🌗";
+  } else if (age < 27.68493) {
+    phase = "Waning crescent";
+    icon = "🌘";
+  } else {
+    phase = "New moon";
+    icon = "🌑";
+  }
 
   return { age, illumination, phase, icon };
 }
@@ -104,7 +136,11 @@ export function moonPhase(date: Date = new Date()): MoonPhase {
 // Find local extrema (high / low tide) from an hourly sea-level series.
 export type TideEvent = { time: string; height: number; type: "high" | "low" };
 
-export function extractTides(times: string[] | undefined, heights: (number | null)[] | undefined, max = 4): TideEvent[] {
+export function extractTides(
+  times: string[] | undefined,
+  heights: (number | null)[] | undefined,
+  max = 4,
+): TideEvent[] {
   if (!times || !heights || times.length < 3) return [];
   const events: TideEvent[] = [];
   const now = Date.now();

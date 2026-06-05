@@ -62,9 +62,9 @@
   --ring: oklch(0.78 0.17 200 / 50%);
 
   /* Aurora */
-  --aurora-1: oklch(0.78 0.17 200);  /* cyan */
-  --aurora-2: oklch(0.7 0.2 320);    /* violet */
-  --aurora-3: oklch(0.85 0.18 140);  /* mint */
+  --aurora-1: oklch(0.78 0.17 200); /* cyan */
+  --aurora-2: oklch(0.7 0.2 320); /* violet */
+  --aurora-3: oklch(0.85 0.18 140); /* mint */
   --glass: oklch(1 0 0 / 6%);
 
   --gradient-aurora: linear-gradient(135deg, var(--aurora-1), var(--aurora-2) 50%, var(--aurora-3));
@@ -90,13 +90,18 @@
     background-color: oklch(0.32 0.03 270);
     border-radius: 4px;
   }
-  html, body, #root {
+  html,
+  body,
+  #root {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     min-height: 100%;
   }
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
@@ -118,30 +123,77 @@
   .bg-aurora {
     background: var(--gradient-aurora);
   }
-  .shadow-glow { box-shadow: var(--shadow-glow); }
-  .shadow-card { box-shadow: var(--shadow-card); }
+  .shadow-glow {
+    box-shadow: var(--shadow-glow);
+  }
+  .shadow-card {
+    box-shadow: var(--shadow-card);
+  }
 }
 
 @keyframes aurora-shift {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(5%, -3%) scale(1.05); }
-  66% { transform: translate(-4%, 4%) scale(0.97); }
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(5%, -3%) scale(1.05);
+  }
+  66% {
+    transform: translate(-4%, 4%) scale(0.97);
+  }
 }
-.animate-aurora { animation: aurora-shift 18s ease-in-out infinite; }
+.animate-aurora {
+  animation: aurora-shift 18s ease-in-out infinite;
+}
 
 @keyframes pulse-ring {
-  0% { transform: scale(0.8); opacity: 0.8; }
-  100% { transform: scale(2.4); opacity: 0; }
+  0% {
+    transform: scale(0.8);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
 }
-.animate-pulse-ring { animation: pulse-ring 2s cubic-bezier(0,0,0.2,1) infinite; }
+.animate-pulse-ring {
+  animation: pulse-ring 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
 
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
-.animate-float { animation: float 6s ease-in-out infinite; }
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
 
 @keyframes twinkle {
-  0%, 100% { opacity: 0.85; }
-  50% { opacity: 0.35; }
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Respect the OS "reduce motion" setting — neutralise looping CSS animations
+   (aurora drift, twinkle, float, pulse rings) and snap transitions. The globe
+   and Framer Motion handle this in JS via usePrefersReducedMotion / MotionConfig. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

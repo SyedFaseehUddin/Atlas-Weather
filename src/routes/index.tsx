@@ -1,18 +1,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
-import { Search, Compass, Globe2, ArrowRight } from "lucide-react";
+import { Search, Compass, Globe2, ArrowRight, Locate, Github, Star } from "lucide-react";
 import { AuroraBackground } from "@/components/AuroraBackground";
+import { useMyLocation } from "@/hooks/use-my-location";
 
 const Globe = lazy(() => import("@/components/Globe"));
-const SearchCommand = lazy(() => import("@/components/SearchCommand").then((m) => ({ default: m.SearchCommand })));
+const SearchCommand = lazy(() =>
+  import("@/components/SearchCommand").then((m) => ({ default: m.SearchCommand })),
+);
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Atlas — A 3D Weather Atlas" },
-      { name: "description", content: "Cinematic 3D weather, marine and air-quality data for any place on Earth." },
+      {
+        name: "description",
+        content: "Cinematic 3D weather, marine and air-quality data for any place on Earth.",
+      },
       { property: "og:title", content: "Atlas — A 3D Weather Atlas" },
-      { property: "og:description", content: "Spin the globe. Search any city. See its sky, sea and surroundings." },
+      {
+        property: "og:description",
+        content: "Spin the globe. Search any city. See its sky, sea and surroundings.",
+      },
     ],
   }),
   component: Landing,
@@ -20,6 +29,7 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   const [open, setOpen] = useState(false);
+  const locate = useMyLocation();
   return (
     <div className="relative min-h-screen overflow-hidden">
       <AuroraBackground />
@@ -31,10 +41,20 @@ function Landing() {
         </Suspense>
       </div>
       {/* Readability gradient — bottom on mobile, left on desktop */}
-      <div className="fixed inset-0 z-[1] pointer-events-none md:hidden"
-        style={{ background: "linear-gradient(to top, oklch(0.12 0.03 270 / 0.92) 0%, oklch(0.12 0.03 270 / 0.55) 35%, transparent 65%)" }} />
-      <div className="hidden md:block fixed inset-y-0 left-0 w-[55vw] z-[1] pointer-events-none"
-        style={{ background: "linear-gradient(to right, oklch(0.12 0.03 270 / 0.85) 0%, oklch(0.12 0.03 270 / 0.55) 45%, transparent 100%)" }} />
+      <div
+        className="fixed inset-0 z-[1] pointer-events-none md:hidden"
+        style={{
+          background:
+            "linear-gradient(to top, oklch(0.12 0.03 270 / 0.92) 0%, oklch(0.12 0.03 270 / 0.55) 35%, transparent 65%)",
+        }}
+      />
+      <div
+        className="hidden md:block fixed inset-y-0 left-0 w-[55vw] z-[1] pointer-events-none"
+        style={{
+          background:
+            "linear-gradient(to right, oklch(0.12 0.03 270 / 0.85) 0%, oklch(0.12 0.03 270 / 0.55) 45%, transparent 100%)",
+        }}
+      />
 
       <Suspense fallback={null}>
         <SearchCommand open={open} setOpen={setOpen} />
@@ -47,11 +67,14 @@ function Landing() {
         </Link>
         <button
           onClick={() => setOpen(true)}
+          aria-label="Search a place"
           className="flex items-center gap-2 glass rounded-full pl-4 pr-2 py-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <Search className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Search a place</span>
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 border border-white/10">⌘K</kbd>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 border border-white/10">
+            ⌘K
+          </kbd>
         </button>
       </header>
 
@@ -62,12 +85,13 @@ function Landing() {
             Live data from Open-Meteo · OpenStreetMap
           </div>
           <h1 className="font-display text-5xl md:text-7xl leading-[0.95]">
-            The weather,<br />
+            The weather,
+            <br />
             <span className="text-aurora">in three dimensions.</span>
           </h1>
           <p className="text-lg text-muted-foreground max-w-md">
-            Spin the globe. Search any city or coastline. See its sky, sea, air —
-            and the spots worth visiting nearby.
+            Spin the globe. Search any city or coastline. See its sky, sea, air — and the spots
+            worth visiting nearby.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <button
@@ -77,10 +101,17 @@ function Landing() {
               <Search className="w-4 h-4" />
               Search a place
             </button>
+            <button
+              onClick={locate}
+              className="pointer-events-auto inline-flex items-center gap-2 glass rounded-full px-6 py-3 text-sm hover:bg-white/10 transition-colors"
+            >
+              <Locate className="w-4 h-4" />
+              Use my location
+            </button>
             <Link
               to="/explore"
               search={{ lat: 35.6762, lon: 139.6503, name: "Tokyo, Japan" }}
-              className="pointer-events-auto inline-flex items-center gap-2 glass rounded-full px-6 py-3 text-sm hover:bg-white/10 transition-colors"
+              className="group pointer-events-auto inline-flex items-center gap-2 glass rounded-full px-6 py-3 text-sm hover:bg-white/10 transition-colors"
             >
               <Compass className="w-4 h-4" />
               Explore Tokyo
@@ -101,11 +132,26 @@ function Landing() {
             ))}
           </div>
         </div>
-
       </main>
 
-      <footer className="fixed bottom-0 inset-x-0 z-20 px-6 py-3 text-center text-[11px] text-muted-foreground bg-gradient-to-t from-background/80 to-transparent backdrop-blur-sm pointer-events-none">
-        Built with TanStack Start · three.js · Open-Meteo · OpenStreetMap · Open data, no accounts, no tracking.
+      <footer className="fixed bottom-0 inset-x-0 z-20 px-6 py-3 bg-gradient-to-t from-background/80 to-transparent backdrop-blur-sm pointer-events-none">
+        <div className="flex flex-col items-center justify-center gap-2 text-[11px] text-muted-foreground sm:flex-row sm:gap-3">
+          <span className="text-center">
+            Built with TanStack Start · three.js · Open-Meteo · OpenStreetMap
+          </span>
+          <span className="hidden opacity-30 sm:inline">·</span>
+          <a
+            href="https://github.com/SyedFaseehUddin/Atlas-Weather"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Atlas is open source — contribute on GitHub"
+            className="group pointer-events-auto inline-flex items-center gap-1.5 rounded-full glass px-3 py-1 text-foreground transition-all hover:bg-white/10 hover:shadow-glow"
+          >
+            <Github className="h-3.5 w-3.5" />
+            <span>Open source — contribute on GitHub</span>
+            <Star className="h-3 w-3 text-primary transition-transform group-hover:scale-110 group-hover:fill-primary" />
+          </a>
+        </div>
       </footer>
     </div>
   );
