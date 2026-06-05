@@ -27,13 +27,18 @@ export function NearbySpots({ lat, lon }: { lat: number; lon: number }) {
 
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["spots", lat, lon, tab],
-    queryFn: () => fetchSpots({ data: { lat, lon, category: tab, radius: 5000 } }),
+    queryFn: async () => {
+      const r = await fetchSpots({ data: { lat, lon, category: tab, radius: 5000 } });
+      // Only a total outage (both data sources down) is retryable. Throwing here
+      // is caught by react-query — it never becomes a server 500 — so it retries
+      // with backoff and recovers quietly. A genuine "no results" is not retried.
+      if (r.status === "unavailable") throw new Error("Nearby search unavailable");
+      return r;
+    },
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
-    // The server function throws when every Overpass mirror is unavailable, so
-    // react-query keeps retrying with backoff instead of showing empty results.
-    retry: 3,
+    retry: 4,
     retryDelay: (attempt) => Math.min(800 * 2 ** attempt, 5000),
   });
   const spots: Spot[] = data?.spots ?? [];
@@ -95,7 +100,10 @@ export function NearbySpots({ lat, lon }: { lat: number; lon: number }) {
           {spots.slice(0, 12).map((s, i) => (
             <motion.a
               key={s.id}
-              href={`https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=18/${s.lat}/${s.lon}`}
+              href={
+                s.url ??
+                `https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=18/${s.lat}/${s.lon}`
+              }
               target="_blank"
               rel="noreferrer"
               initial={{ opacity: 0, y: 12 }}
@@ -109,7 +117,10 @@ export function NearbySpots({ lat, lon }: { lat: number; lon: number }) {
                     {s.name}
                   </div>
                   <div className="text-xs text-muted-foreground capitalize mt-0.5">
-                    {s.subtype?.replaceAll("_", " ")}
+                    {s.subtype?.replaceAll("_", " ") || (s.source === "wikipedia" ? "Place" : "")}
+                    {s.source === "wikipedia" && (
+                      <span className="normal-case opacity-70"> · via Wikipedia</span>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
